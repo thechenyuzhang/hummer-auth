@@ -1,28 +1,31 @@
-# Hummer Auth · One sign-in service for several client apps
+# Hummer Auth · What does signing out actually revoke?
 
-A client signs in through Firebase. Hummer verifies the identity, looks up
-the registered application and issues a short-lived session for its own
-API. This keeps Firebase verification and Stripe subscription state in
-one Express service. Client applications still need their own user
-interface and a registered application ID.
+Two apps can share a sign-in service and still need separate sessions. Hummer checks the user with Firebase and the requesting application against its own registry. The subtle part comes at logout. Removing browser cookies leaves a renewal path open unless the client also supplies the refresh token for revocation.
 
-## Trace one session
+## Follow a fictional client
 
-1. A client sends a Firebase ID token and `appId` to `auth.login`. The
-   [auth router](server/routers/auth-router.ts) checks that the app is
-   active, upserts the user and stores a hash of the refresh token.
-2. An access token lasts 15 minutes. The [request context](server/_core/context.ts)
-   reads a bearer token or session cookie and loads the user from MySQL.
-   `auth.me` returns that user or `null`.
-3. The client can send the 30-day refresh token to `auth.refresh` to get
-   another access token. On logout, pass the refresh token explicitly to
-   revoke its database record. Clearing cookies alone does not revoke it.
+```text
+Client app                    Hummer Auth                       Services
+   │                              │                                │
+   ├─ Firebase ID token + appId ─►├─ verify identity ──────────────► Firebase
+   │                              ├─ check app and store hash ────► MySQL
+   ◄─ access + refresh tokens ────┤
+   │                              │
+   ├─ logout + refresh token ────►├─ revoke matching record ──────► MySQL
+   ◄─ clear session cookies ──────┘
+```
 
-The two kinds of token serve different purposes. The [session test](server/_core/jwt.test.ts)
-checks both valid pairings and rejects a token used in the other role.
-It needs no database, Firebase project or Stripe account.
+| Purpose | Lifetime | Enforcement |
+| --- | --- | --- |
+| Read the signed-in user | 15 minutes | [Request context](server/_core/context.ts) accepts an access token from the bearer header or session cookie and loads the user. `auth.me` returns the user or `null`. |
+| Renew access | 30 days | [Auth router](server/routers/auth-router.ts) checks the refresh token and its stored hash before issuing another access token. `auth.logout` revokes the supplied refresh token. |
 
-## Local development
+The [session tests](server/_core/jwt.test.ts) check that exchanging the roles of the two tokens fails. They run without Firebase, Stripe or MySQL. The client UI, registration of each application and end-to-end provider checks are separate integration work.
+
+Stripe subscription state lives alongside identity in this Express service. A successful sign-in alone says nothing about payment status.
+
+<details>
+<summary>Local development and test commands</summary>
 
 Use Node.js 20+ and pnpm 10+. Start with the offline checks.
 
@@ -50,7 +53,10 @@ registers [the example client](server/seed.ts). A response of
 availability only. `pnpm run build` bundles the server with esbuild and
 `pnpm run start` starts that build.
 
-## Integration map
+</details>
+
+<details>
+<summary>Register a client and inspect the API and Stripe webhook</summary>
 
 | Interface | Use |
 | --- | --- |
@@ -64,6 +70,8 @@ For a new client, register its exact origin and enable Google sign-in in
 the intended Firebase project. Check the [database schema](drizzle/schema.ts)
 before changing the integration. Local token tests do not establish
 provider connectivity, successful payments or webhook delivery.
+
+</details>
 
 ## License
 
