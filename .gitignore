@@ -2,3 +2,10 @@ node_modules/
 dist/
 .env
 *.tsbuildinfo
+
+# Local development files
+.DS_Store
+.eslintcache
+.env.*
+!.env.example
+!.env.sample

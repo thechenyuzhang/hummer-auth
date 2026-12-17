@@ -6,12 +6,16 @@ export function createDynamicCors() {
     origin: async (origin, callback) => {
       if (!origin) return callback(null, true);
 
-      const allowedOrigins = await db.getAllAllowedOrigins();
-      if (allowedOrigins.includes(origin)) {
-        callback(null, true);
-      } else {
-        callback(new Error(`Origin ${origin} not allowed by CORS`));
+      let allowedOrigins: string[];
+      try {
+        allowedOrigins = await db.getAllAllowedOrigins();
+      } catch {
+        return callback(new Error("Unable to load allowed origins"));
       }
+      if (!allowedOrigins.includes(origin)) {
+        return callback(new Error("Origin not allowed by CORS"));
+      }
+      callback(null, true);
     },
     credentials: true,
     methods: ["GET", "POST", "OPTIONS"],

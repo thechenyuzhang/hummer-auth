@@ -2,6 +2,9 @@ import { SignJWT, jwtVerify } from "jose";
 import { ENV } from "./env.ts";
 
 const SECRET = new TextEncoder().encode(ENV.jwtSecret);
+if (Buffer.byteLength(ENV.jwtSecret.trim()) < 32) {
+  throw new Error("Set JWT_SECRET to a private random value of at least 32 bytes.");
+}
 
 export type AccessTokenPayload = {
   sub: string;
@@ -41,7 +44,14 @@ export async function verifyAccessToken(
       algorithms: ["HS256"],
       issuer: "hummer-auth",
     });
-    return payload as unknown as AccessTokenPayload;
+    const { sub, firebaseUid, email, role } = payload;
+    if (
+      !sub || !/^[1-9][0-9]*$/.test(sub) ||
+      typeof firebaseUid !== "string" || !firebaseUid ||
+      typeof email !== "string" || typeof role !== "string" ||
+      "appId" in payload
+    ) return null;
+    return { sub, firebaseUid, email, role };
   } catch {
     return null;
   }
@@ -55,7 +65,13 @@ export async function verifyRefreshTokenJwt(
       algorithms: ["HS256"],
       issuer: "hummer-auth",
     });
-    return payload as unknown as { sub: string; appId: string };
+    const { sub, appId } = payload;
+    if (
+      !sub || !/^[1-9][0-9]*$/.test(sub) ||
+      typeof appId !== "string" || !appId ||
+      "firebaseUid" in payload
+    ) return null;
+    return { sub, appId };
   } catch {
     return null;
   }

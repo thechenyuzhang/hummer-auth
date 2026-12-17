@@ -18,7 +18,7 @@ async function seed() {
   const appId = "hummer-crimson-topaz";
   const existing = await db.getAppByAppId(appId);
   if (existing) {
-    console.log(`App "${appId}" already registered (apiKey: ${existing.apiKey})`);
+    console.log(`App "${appId}" already registered`);
     return;
   }
 
@@ -37,13 +37,12 @@ async function seed() {
   });
 
   console.log(`Registered app "${appId}"`);
-  console.log(`API Key: ${apiKey}`);
   console.log("\nAdd allowed production origins later via the apps.register admin endpoint.");
 
   process.exit(0);
 }
 
-seed().catch((err) => {
-  console.error("Seed failed:", err);
+seed().catch(() => {
+  console.error("Seed failed. Check database configuration and migrations.");
   process.exit(1);
 });
